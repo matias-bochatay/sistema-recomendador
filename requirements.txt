@@ -9,3 +9,4 @@ httpx>=0.27
 pytest>=8.0
 matplotlib>=3.8
 jupyter
+rpds-py<2026  # lo usa jupyter; las versiones 2026.x también las bloqueaba Windows
