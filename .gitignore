@@ -6,3 +6,6 @@ venv/
 .pytest_cache/
 *.db-journal
 
+
+# Copia de la base para probar la API a mano
+data/demo.db
