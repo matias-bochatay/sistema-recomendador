@@ -1,0 +1,21 @@
+{
+  "item_knn": {
+    "k": 75,
+    "usar_rating": true
+  },
+  "contenido": {
+    "peso_generos": 1.0,
+    "peso_tags": 0.5,
+    "peso_decada": 1.0
+  },
+  "als": {
+    "factores": 16,
+    "reg": 10.0,
+    "alpha": 0.0
+  },
+  "hibrido": {
+    "colaborativo": "item_knn",
+    "beta": 0.5,
+    "peso_contenido": 0.25
+  }
+}
