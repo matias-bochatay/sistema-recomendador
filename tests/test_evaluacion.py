@@ -47,3 +47,28 @@ def test_generos_favoritos_simulados():
         assert 1 <= len(atributos["generos_favoritos"]) <= 2
         assert set(atributos["generos_favoritos"]) <= todos
         assert "IMAX" not in atributos["generos_favoritos"]
+
+
+def test_modelo_final_coincide_con_la_fase_4():
+    # los hiperparámetros de la API tienen que ser los mismos que guardó el notebook
+    import json
+
+    from recomendador import modelos
+
+    ruta = Path(__file__).resolve().parents[1] / "resultados" / "hiperparametros.json"
+    hp = json.loads(ruta.read_text(encoding="utf-8"))
+    f = modelos.HIPERPARAMETROS_FINALES
+    assert f["k"] == hp["item_knn"]["k"] and f["usar_rating"] == hp["item_knn"]["usar_rating"]
+    assert f["beta"] == hp["hibrido"]["beta"] and f["peso_contenido"] == hp["hibrido"]["peso_contenido"]
+    assert f["peso_contenido_frio"] == hp["hibrido"]["peso_contenido_frio"]
+    assert (f["peso_generos"], f["peso_tags"], f["peso_decada"]) == (
+        hp["contenido"]["peso_generos"], hp["contenido"]["peso_tags"], hp["contenido"]["peso_decada"])
+
+
+def test_hibrido_final_recomienda_sin_historial():
+    from recomendador import modelos
+
+    inter, items, _ = datos.cargar()
+    m = modelos.hibrido_final().entrenar(inter, items)
+    rec = m.recomendar({}, {"generos_favoritos": ["Animation"]}, 10)
+    assert len(rec) == 10 and len(set(rec)) == 10

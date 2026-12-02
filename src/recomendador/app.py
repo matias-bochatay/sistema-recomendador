@@ -27,7 +27,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import datos, db
-from .modelos import Hibrido, ItemKNN
+from .modelos import Hibrido, hibrido_final
 
 REENTRENAR_CADA = 100  # nuevas preferencias acumuladas antes de recalcular similitudes
 
@@ -85,7 +85,8 @@ class Estado:
 
     def entrenar(self):
         inter, items, _ = datos.cargar(self.con)
-        self.modelo = Hibrido(colaborativo=ItemKNN(k=30), beta=3.0, peso_contenido=0.5).entrenar(inter, items)
+        # el híbrido con los hiperparámetros que salieron de la Fase 4
+        self.modelo = hibrido_final().entrenar(inter, items)
         self.pendientes = 0
 
 

@@ -262,18 +262,21 @@ class Hibrido(Recomendador):
         w = n / (n + beta)      (n = cantidad de películas que compró)
 
     Con n = 0 (usuario nuevo) w = 0 y se recomienda por popularidad, ajustada
-    por los géneros que declaró si los hay. A medida que compra, el peso del
+    por los géneros que declaró si los hay (con su propio peso, peso_contenido_frio). A medida que compra, el peso del
     colaborativo crece solo, sin reglas fijas sobre "cuántas compras" (el
     comitente avisó que ese número puede cambiar)."""
 
     nombre = "hibrido"
 
     def __init__(self, colaborativo: Recomendador | None = None, beta: float = 3.0, peso_contenido: float = 0.5,
-                 contenido: Contenido | None = None):
+                 contenido: Contenido | None = None, peso_contenido_frio: float | None = None):
         self.cf = colaborativo or ItemKNN()
         self.pop = Popularidad()
         self.cont = contenido or Contenido()
         self.beta, self.c = beta, peso_contenido
+        # peso del contenido SOLO para el usuario sin compras (n = 0). Se ajusta aparte porque ahí
+        # lo único que hay son los géneros favoritos que declaró. Si no se pasa, se usa el mismo c.
+        self.c_frio = peso_contenido_frio
 
     def entrenar(self, interacciones, items):
         super().entrenar(interacciones, items)
@@ -286,7 +289,37 @@ class Hibrido(Recomendador):
         w = n / (n + self.beta)
         pop = escalar(self.pop.puntajes(historial, atributos))
         cont = self.cont.puntajes(historial, atributos)
-        frio = pop if not np.any(cont) else (1 - self.c) * pop + self.c * escalar(cont)
         if n == 0:
-            return frio
+            # usuario nuevo: sólo popularidad y géneros favoritos (si los hay)
+            c = self.c if self.c_frio is None else self.c_frio
+            return pop if not np.any(cont) else (1 - c) * pop + c * escalar(cont)
+        frio = pop if not np.any(cont) else (1 - self.c) * pop + self.c * escalar(cont)
         return w * escalar(self.cf.puntajes(historial, atributos)) + (1 - w) * frio
+
+
+# ---------------------------------------------------------- modelo final
+# Hiperparámetros que salieron de la búsqueda con validación cruzada de la Fase 4
+# (están guardados también en resultados/hiperparametros.json). El modelo que
+# usa la API es siempre este, así el notebook y la API no se pueden desfasar.
+HIPERPARAMETROS_FINALES = {
+    "k": 75,                # vecinos por película en ItemKNN
+    "usar_rating": True,    # las compras con mejor nota pesan más
+    "beta": 0.5,            # con 1 compra el colaborativo ya pesa 67%
+    "peso_contenido": 0.25, # con compras: en la parte "fría", 25% contenido y 75% popularidad
+    "peso_contenido_frio": 0.4,  # sin compras: 40% géneros favoritos y 60% popularidad
+    "peso_generos": 1.0,
+    "peso_tags": 0.5,
+    "peso_decada": 1.0,
+}
+
+
+def hibrido_final() -> Hibrido:
+    """Arma el híbrido con los hiperparámetros elegidos (sin entrenar)."""
+    hp = HIPERPARAMETROS_FINALES
+    return Hibrido(
+        colaborativo=ItemKNN(k=hp["k"], usar_rating=hp["usar_rating"]),
+        beta=hp["beta"],
+        peso_contenido=hp["peso_contenido"],
+        contenido=Contenido(peso_generos=hp["peso_generos"], peso_tags=hp["peso_tags"], peso_decada=hp["peso_decada"]),
+        peso_contenido_frio=hp["peso_contenido_frio"],
+    )
