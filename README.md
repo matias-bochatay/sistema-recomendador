@@ -5,6 +5,14 @@ Autor: Matías Bochatay.
 
 El comitente vende siempre las mismas 100 películas en una plataforma web. Hoy, el carrusel de la web muestra películas al azar. El objetivo de negocio es aumentar las ventas un 10% en 2026 respecto de 2025. Este proyecto reemplaza el carrusel aleatorio por un servicio REST que recomienda películas personalizadas a cada usuario, incluidos los usuarios nuevos sin historial.
 
+La documentación CRISP-DM completa está en el notebook [`notebooks/TP_Final_CRISP-DM.ipynb`](notebooks/TP_Final_CRISP-DM.ipynb). Está ejecutado, así que se puede leer directamente en GitHub con todos los resultados y gráficos.
+
+## Resultados en pocas palabras
+
+- Se compararon 6 modelos (aleatorio, popularidad, contenido, ItemKNN, ALS e híbrido) con validación cruzada de 5 pliegues por usuarios, y se ajustaron sus hiperparámetros. Después se evaluaron con un test final de 119 usuarios que no se usó para decidir nada.
+- El **híbrido** (ItemKNN + popularidad + contenido) mejora al carrusel aleatorio entre **+66% y +91%** en NDCG@10, según cuántas compras tenga el usuario. También funciona con usuarios sin compras.
+- Con datos históricos no se puede demostrar que las ventas suban un 10%: eso se tiene que confirmar con una prueba A/B. El plan está en la Fase 6 del notebook.
+
 ## Estructura
 
 ```
@@ -13,12 +21,13 @@ src/recomendador/
     db.py                  Esquema SQLite y acceso a datos
     datos.py               Extracción de datos de la base para entrenar/evaluar
     modelos.py             Modelos: aleatorio, popularidad, contenido, ítem-KNN, ALS y el híbrido
-    evaluacion.py          Validación cruzada por usuarios y métricas @k
+    evaluacion.py          Validación cruzada por usuarios, métricas @k y búsqueda de hiperparámetros
     app.py                 Servicio REST (FastAPI)
 scripts/construir_bd.py    Arma data/recomendador.db a partir de data/raw (MovieLens)
 data/raw/                  Datos de origen (MovieLens ml-latest-small)
 data/recomendador.db       Base de datos de ejemplo ya construida
-tests/test_api.py          Pruebas de la API
+resultados/                Resultados de las búsquedas de hiperparámetros (los lee el notebook)
+tests/                     Pruebas automáticas (API y evaluación)
 notebooks/                 Documentación CRISP-DM (notebook)
 ```
 
@@ -49,6 +58,8 @@ curl -X POST http://127.0.0.1:8000/user/593/preferences -H "Content-Type: applic
 
 Para correr las pruebas: `python -m pytest -q`
 
+Para abrir el notebook: `python -m notebook` y elegir `notebooks/TP_Final_CRISP-DM.ipynb`. Las búsquedas de hiperparámetros tardan alrededor de media hora, por eso sus resultados quedan guardados en `resultados/`. Si el archivo existe, el notebook lo lee; para recalcular todo hay que poner `RECALCULAR = True` en la Fase 4.
+
 ## Endpoints
 
 | Método | Ruta | Origen |
@@ -60,11 +71,13 @@ Para correr las pruebas: `python -m pytest -q`
 | GET | `/user/{userId}/preferences` | extensión |
 | GET | `/items`, `/item/{itemId}` | extensión: consulta del catálogo |
 
+Los errores devuelven siempre `{code, message}`: 400 si algún dato es inválido, 404 si no existe el usuario o la película, 409 si el id o el username ya existen.
+
 ## Decisiones principales
 
 - **Preferencias.** Cada fila de `preferences` es una compra o visualización (feedback implícito). La calificación de 0,5 a 5 es opcional (feedback explícito) y, cuando está, modula el peso de esa preferencia.
-- **Modelo en producción: híbrido.** Combina el filtrado colaborativo ítem-ítem con popularidad y contenido. El peso del colaborativo crece con la cantidad de compras del usuario según `w = n / (n + β)`, así que no hay un umbral fijo de compras: el comitente aclaró que ese número puede cambiar.
-- **Arranque en frío.** Un usuario sin compras recibe las películas más populares. Si al registrarse declaró `generos_favoritos`, esa lista se ajusta por contenido.
+- **Modelo en producción: híbrido.** Combina el filtrado colaborativo ítem-ítem con popularidad y contenido. El peso del colaborativo crece con la cantidad de compras del usuario según `w = n / (n + β)`, así que no hay un umbral fijo de compras: el comitente aclaró que ese número puede cambiar. Los hiperparámetros elegidos están en `modelos.HIPERPARAMETROS_FINALES` y salen de la Fase 4 del notebook.
+- **Arranque en frío.** Un usuario sin compras recibe una mezcla de popularidad (60%) y de las películas que coinciden con los géneros que declaró al registrarse (40%). Si no declaró ninguno, recibe las más populares. Desde la primera compra, el colaborativo empieza a pesar.
 - **Sin re-entrenar por usuario.** Como el catálogo es fijo, el modelo aprende relaciones entre películas, y el perfil de cada usuario se calcula en el momento. Las similitudes se recalculan cada 100 preferencias nuevas.
 
 ## Datos
