@@ -8,4 +8,4 @@ venv/
 
 
 # Copia de la base para probar la API a mano
-data/demo.db
+data/demo*.db

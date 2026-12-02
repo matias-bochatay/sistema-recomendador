@@ -77,6 +77,8 @@ Copia la base de ejemplo a `data/demo.db` (así la base que se entrega no se ens
 - comprar una película, con nota opcional, y ver cómo cambia el carrusel al instante;
 - comparar contra el carrusel actual del comitente (películas al azar).
 
+Para cortarla hay que apretar Ctrl+C en la terminal donde está corriendo. Si sólo se cierra la terminal, a veces el programa queda abierto y sigue ocupando el puerto 8000; en ese caso, la próxima vez que se lance usa el 8001 (o el siguiente libre) y avisa. Si falta alguna librería, el script lo dice y muestra qué Python está usando y cómo instalarlas.
+
 La demo usa los mismos endpoints de la API más tres que agregué sólo para la pantalla: `GET /demo`, `GET /user/{userId}/explain` y `GET /demo/usuarios` (más `GET /demo/aleatorio/{userId}`).
 
 Para abrir el notebook: `python -m notebook` y elegir `notebooks/TP_Final_CRISP-DM.ipynb`. Las búsquedas de hiperparámetros tardan alrededor de media hora, por eso sus resultados quedan guardados en `resultados/`. Si el archivo existe, el notebook lo lee; para recalcular todo hay que poner `RECALCULAR = True` en la Fase 4.

@@ -115,3 +115,21 @@ def test_lista_de_todos_los_clientes(cliente):
     primero = next(u for u in todos if u["id"] == 1)
     assert primero["username"] == "cliente_0001"
     assert primero["compras"] == len(cliente.get("/user/1/preferences").json())
+
+
+def test_si_el_puerto_esta_ocupado_usa_el_siguiente():
+    import socket
+
+    import lanzar_demo
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as ocupado:
+        ocupado.bind(("127.0.0.1", 0))
+        puerto = ocupado.getsockname()[1]
+        assert lanzar_demo.puerto_libre(puerto, cantidad=3) != puerto
+
+
+def test_cada_puerto_usa_su_propia_copia_de_la_base():
+    import lanzar_demo
+
+    assert lanzar_demo.ruta_copia(8000).name == "demo.db"
+    assert lanzar_demo.ruta_copia(8001).name == "demo_8001.db"
