@@ -5,7 +5,7 @@ Autor: Matías Bochatay.
 
 El comitente vende siempre las mismas 100 películas en una plataforma web. Hoy, el carrusel de la web muestra películas al azar. El objetivo de negocio es aumentar las ventas un 10% en 2026 respecto de 2025. Este proyecto reemplaza el carrusel aleatorio por un servicio REST que recomienda películas personalizadas a cada usuario, incluidos los usuarios nuevos sin historial.
 
-La documentación CRISP-DM completa está en el notebook [`notebooks/TP_Final_CRISP-DM.ipynb`](notebooks/TP_Final_CRISP-DM.ipynb). Está ejecutado, así que se puede leer directamente en GitHub con todos los resultados y gráficos.
+La documentación CRISP-DM completa está en el notebook [`notebooks/TP_Final_CRISP-DM.ipynb`](notebooks/TP_Final_CRISP-DM.ipynb). Está ejecutado, así que se puede leer directamente en GitHub con todos los resultados y gráficos. También hay una copia en PDF en [`docs/TP_Final_CRISP-DM.pdf`](docs/TP_Final_CRISP-DM.pdf), y el reporte para el comitente en [`docs/Reporte_para_el_comitente.pdf`](docs/Reporte_para_el_comitente.pdf).
 
 ## Resultados en pocas palabras
 
@@ -31,6 +31,7 @@ data/recomendador.db       Base de datos de ejemplo ya construida
 resultados/                Resultados de las búsquedas de hiperparámetros (los lee el notebook)
 tests/                     Pruebas automáticas (API y evaluación)
 notebooks/                 Documentación CRISP-DM (notebook)
+docs/                      El notebook en PDF y el reporte para el comitente (PDF)
 ```
 
 ## Cómo ejecutarlo
