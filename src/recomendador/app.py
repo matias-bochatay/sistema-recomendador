@@ -233,13 +233,12 @@ def texto_explicacion(compras: int, pesos: dict, generos: list[str]) -> str:
     """Frase en castellano que explica de dónde salen las recomendaciones."""
     pct = lambda x: f"{x:.0%}"
     if compras == 0 and pesos["contenido"] == 0:
-        return "Cliente sin compras y sin géneros favoritos: se le muestra lo más vendido."
+        return "Sin compras ni géneros: lo más vendido."
     if compras == 0:
-        return (f"Cliente sin compras: {pct(pesos['popularidad'])} lo más vendido y {pct(pesos['contenido'])} "
-                f"películas de los géneros que eligió ({', '.join(generos)}).")
+        return f"Sin compras: {pct(pesos['popularidad'])} lo más vendido y {pct(pesos['contenido'])} géneros elegidos ({', '.join(generos)})."
     plural = "compra" if compras == 1 else "compras"
-    return (f"Con {compras} {plural}: {pct(pesos['colaborativo'])} se basa en lo que compraron otros clientes parecidos, "
-            f"{pct(pesos['popularidad'])} en lo más vendido y {pct(pesos['contenido'])} en películas parecidas a las que compró.")
+    return (f"Con {compras} {plural}: {pct(pesos['colaborativo'])} otros clientes parecidos, "
+            f"{pct(pesos['popularidad'])} lo más vendido y {pct(pesos['contenido'])} películas parecidas a las que compró.")
 
 
 @app.get("/demo", include_in_schema=False)
@@ -269,7 +268,7 @@ def usuarios_de_ejemplo():
            LEFT JOIN preferences p ON p.user_id = u.id
            WHERE u.username LIKE 'cliente_%' GROUP BY u.id ORDER BY u.id""").fetchall()
     elegidos, usados = [], set()
-    for objetivo in (1, 3, 7, 20, 60):
+    for objetivo in (1, 3, 8, 10, 25, 60):
         mejor = min((f for f in filas if f["id"] not in usados), key=lambda f: (abs(f["compras"] - objetivo), f["id"]), default=None)
         if mejor is not None:
             usados.add(mejor["id"])

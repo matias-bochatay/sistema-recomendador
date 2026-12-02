@@ -66,7 +66,7 @@ def test_usuario_inexistente_en_la_explicacion(cliente):
 
 def test_usuarios_de_ejemplo_con_distinta_cantidad_de_compras(cliente):
     usuarios = cliente.get("/demo/usuarios").json()
-    assert 3 <= len(usuarios) <= 5
+    assert 3 <= len(usuarios) <= 6
     compras = [u["compras"] for u in usuarios]
     assert compras == sorted(compras) and len(set(u["id"] for u in usuarios)) == len(usuarios)
 

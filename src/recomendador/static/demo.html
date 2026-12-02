@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Carrusel de recomendaciones · Demo</title>
+<title>Carrusel de recomendaciones</title>
 <!--
   Pantalla de demostración del sistema recomendador. Es una sola página, sin librerías:
   habla con la misma API (los endpoints de la especificación más los de la demo).
@@ -131,7 +131,6 @@
   <div class="logo" aria-hidden="true">R</div>
   <div>
     <h1>Carrusel de recomendaciones</h1>
-    <p>Demo del sistema recomendador de películas · Ciencia de Datos</p>
   </div>
   <a href="/docs" target="_blank" rel="noopener">Documentación de la API ↗</a>
 </header>
@@ -145,19 +144,17 @@
 
     <div id="vista-nuevo">
       <label class="campo" for="alias">Alias</label>
-      <input type="text" id="alias" placeholder="por ejemplo: pepitaLaPistolera" maxlength="60" autocomplete="off">
-      <p class="ayuda">Usamos un alias, no el email ni el nombre real.</p>
-      <label class="campo">Géneros favoritos <span style="font-weight:400;color:var(--texto2)">(opcional, hasta 2)</span></label>
+      <input type="text" id="alias" placeholder="alias del cliente" maxlength="60" autocomplete="off" style="margin-bottom:16px">
+      <label class="campo">Géneros favoritos <span style="font-weight:400;color:var(--texto2)">· hasta 2</span></label>
       <div class="chips" id="generos"></div>
-      <button class="boton" id="registrar">Registrar y ver recomendaciones</button>
+      <button class="boton" id="registrar">Registrar</button>
     </div>
 
     <div id="vista-existente" class="oculto">
-      <p class="ayuda" style="margin-top:0">Clientes del historial de ejemplo, con distinta cantidad de compras:</p>
       <div class="lista-usuarios" id="usuarios"></div>
-      <label class="campo" for="id-usuario">O buscar por id</label>
+      <label class="campo" for="id-usuario">Buscar por id</label>
       <div style="display:flex; gap:8px">
-        <input type="number" id="id-usuario" min="1" placeholder="1 a 592">
+        <input type="number" id="id-usuario" min="1" placeholder="id">
         <button class="boton sec" id="cargar-id" style="width:auto">Cargar</button>
       </div>
     </div>
@@ -165,8 +162,8 @@
 
   <section class="escenario">
     <div id="vacio" class="card vacio">
-      <b>Elegí un cliente para empezar</b>
-      Registrá un cliente nuevo (con o sin géneros favoritos) o elegí uno que ya tenga compras, y mirá cómo cambia el carrusel.
+      <b>Elegí o registrá un cliente</b>
+      para ver su carrusel
     </div>
 
     <div id="escena" class="oculto">
@@ -175,8 +172,8 @@
         <div class="quien"><b id="nombre"></b><br><span id="detalle"></span></div>
         <span class="insignia" id="insignia"></span>
         <div class="modo" role="group" aria-label="Qué carrusel mostrar">
-          <button id="modo-nuevo" aria-pressed="true">Carrusel nuevo</button>
-          <button id="modo-azar" aria-pressed="false">Carrusel actual (azar)</button>
+          <button id="modo-nuevo" aria-pressed="true">Nuevo</button>
+          <button id="modo-azar" aria-pressed="false">Actual (azar)</button>
         </div>
       </div>
 
@@ -186,15 +183,15 @@
         <div id="bloque-pesos">
           <div class="pesos" id="pesos"></div>
           <div class="leyenda">
-            <span><i style="background:var(--colab)"></i>Lo que compraron otros clientes parecidos <b id="p-colab"></b></span>
-            <span><i style="background:var(--pop)"></i>Lo más vendido <b id="p-pop"></b></span>
-            <span><i style="background:var(--cont)"></i>Películas parecidas por género y época <b id="p-cont"></b></span>
+            <span><i style="background:var(--colab)"></i>Otros clientes parecidos <b id="p-colab"></b></span>
+            <span><i style="background:var(--pop)"></i>Más vendidas <b id="p-pop"></b></span>
+            <span><i style="background:var(--cont)"></i>Películas parecidas <b id="p-cont"></b></span>
           </div>
         </div>
       </div>
 
       <div class="cabecera-carrusel">
-        <h2 id="titulo-carrusel" style="margin:0">Recomendadas para este cliente</h2>
+        <h2 id="titulo-carrusel" style="margin:0">Recomendadas</h2>
         <div class="flechas">
           <button id="izq" aria-label="Anterior">‹</button>
           <button id="der" aria-label="Siguiente">›</button>
@@ -210,7 +207,7 @@
   </section>
 </div>
 
-<footer>Datos de ejemplo: MovieLens. Esta demo trabaja sobre una copia de la base de datos.</footer>
+<footer>Datos de ejemplo de MovieLens</footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -296,11 +293,11 @@ function dibujarUsuariosEjemplo(lista) {
 
 async function registrar() {
   const alias = $("alias").value.trim();
-  if (!alias) { aviso("Escribí un alias para el cliente", true); $("alias").focus(); return; }
+  if (!alias) { aviso("Falta el alias", true); $("alias").focus(); return; }
   try {
     const atributos = estado.generosElegidos.size ? { generos_favoritos: [...estado.generosElegidos] } : {};
     const u = await post("/user", { username: alias, attributes: atributos });
-    aviso(`Cliente "${u.username}" registrado`);
+    aviso(`Registrado: ${u.username}`);
     $("alias").value = "";
     estado.generosElegidos.clear();   // deja los géneros listos para el próximo cliente
     for (const c of $("generos").children) { c.setAttribute("aria-pressed", "false"); c.disabled = false; }
@@ -327,7 +324,7 @@ async function refrescar() {
   $("avatar").textContent = u.username.replace(/^cliente_/, "").slice(0, 2).toUpperCase();
   $("nombre").textContent = u.username;
   const favs = (u.attributes.generos_favoritos || []).join(", ");
-  $("detalle").textContent = `id ${u.id}` + (favs ? ` · le gustan: ${favs}` : "");
+  $("detalle").textContent = `id ${u.id}` + (favs ? ` · ${favs}` : "");
   $("insignia").textContent = prefs.length === 1 ? "1 compra" : `${prefs.length} compras`;
 
   dibujarPorQue(explicacion);
@@ -338,10 +335,8 @@ async function refrescar() {
 function dibujarPorQue(e) {
   const azar = estado.modo === "azar";
   $("bloque-pesos").classList.toggle("oculto", azar);
-  $("texto-porque").textContent = azar
-    ? "Así es el carrusel de hoy: películas elegidas al azar, sin tener en cuenta qué le gusta a este cliente."
-    : e.texto;
-  $("titulo-carrusel").textContent = azar ? "Carrusel actual (al azar)" : "Recomendadas para este cliente";
+  $("texto-porque").textContent = azar ? "Películas elegidas al azar, como en el carrusel de hoy." : e.texto;
+  $("titulo-carrusel").textContent = azar ? "Al azar" : "Recomendadas";
   const partes = [["pesos-colab", e.peso_colaborativo, "var(--colab)"], ["pesos-pop", e.peso_popularidad, "var(--pop)"],
                   ["pesos-cont", e.peso_contenido, "var(--cont)"]];
   $("pesos").replaceChildren(...partes.filter(([, v]) => v > 0.0005)
@@ -372,7 +367,7 @@ function dibujarCarrusel(items) {
       crear("div", { clase: "cuerpo" }, [
         crear("h3", { texto: it.name }),
         crear("div", { clase: "generos" }, generos.slice(0, 3).map((g) => crear("span", { texto: g }))),
-        crear("div", { clase: "estrellas", title: "Nota opcional" }, [...botones, etiqueta]),
+        crear("div", { clase: "estrellas" }, [...botones, etiqueta]),
         crear("button", { clase: "boton", type: "button", texto: "Comprar", onclick: () => comprar(it, nota, tarjeta) }),
       ]),
     ]);
@@ -385,7 +380,7 @@ function dibujarHistorial(prefs) {
   const cont = $("historial");
   $("cuenta-historial").textContent = prefs.length ? `(${prefs.length})` : "";
   if (!prefs.length) {
-    cont.replaceChildren(crear("p", { clase: "ayuda", texto: "Todavía no compró nada. Probá comprar una película del carrusel y mirá cómo cambia la lista." }));
+    cont.replaceChildren(crear("p", { clase: "ayuda", texto: "Todavía no compró nada." }));
     return;
   }
   const recientes = [...prefs].reverse().slice(0, 24);
@@ -402,7 +397,7 @@ async function comprar(item, nota, tarjeta) {
     if (nota) cuerpo.rating = nota;
     await post(`/user/${estado.usuario.id}/preferences`, cuerpo);
     tarjeta.classList.add("sale");
-    aviso(`Compró "${item.name}"` + (nota ? ` (${nota}★)` : ""));
+    aviso(`Compró ${item.name}` + (nota ? ` (${nota}★)` : ""));
     setTimeout(refrescar, 280);
   } catch (e) { aviso(e.message, true); }
 }
