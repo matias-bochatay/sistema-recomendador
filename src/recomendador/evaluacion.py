@@ -72,6 +72,59 @@ def evaluar_en_usuarios(modelo: Recomendador, prueba: pd.DataFrame, g: int, k: i
     return res
 
 
+def metricas_por_usuario(modelo: Recomendador, prueba: pd.DataFrame, g: int, k: int,
+                         atributos: dict | None = None) -> tuple[pd.DataFrame, float]:
+    """Igual que evaluar_en_usuarios, pero devuelve una fila por usuario.
+
+    Sirve para comparar modelos usuario por usuario (mismos usuarios, mismo g)
+    y para calcular intervalos de confianza con bootstrap. Devuelve el
+    DataFrame (indexado por user_id) y la cobertura del catálogo.
+    """
+    filas, recomendados_total = {}, set()
+    for uid, df in prueba.sort_values(["user_id", "timestamp"]).groupby("user_id", sort=False):
+        if len(df) <= g:
+            continue
+        conocidos = df.iloc[:g]
+        relevantes = set(df["item_id"].iloc[g:])
+        historial = {int(i): (None if pd.isna(r) else float(r)) for i, r in zip(conocidos["item_id"], conocidos["rating"])}
+        rec = modelo.recomendar(historial, (atributos or {}).get(uid, {}), k)
+        recomendados_total.update(rec)
+        filas[uid] = metricas_usuario(rec, relevantes, k)
+    return pd.DataFrame.from_dict(filas, orient="index"), len(recomendados_total) / modelo.n_items
+
+
+def generos_favoritos_simulados(interacciones: pd.DataFrame, items: pd.DataFrame, cantidad: int = 2,
+                                ruido: bool = False, semilla: int = 0) -> dict:
+    """Inventa los "géneros favoritos" que un usuario nuevo declararía al registrarse.
+
+    MovieLens no trae ese dato, así que lo simulamos: para cada usuario tomamos
+    los `cantidad` géneros más frecuentes entre las películas que calificó con 4 o
+    más (o entre todas las que compró, si no calificó ninguna así). "IMAX" se
+    saltea porque es un formato, no un género.
+
+    Ojo: se arma con todas las compras del usuario, o sea que es un caso
+    optimista (el usuario conoce bien sus gustos). Con ruido=True se cambia
+    uno de los géneros por otro al azar, para ver qué pasa si el usuario
+    declara algo que no coincide del todo con lo que después compra.
+    """
+    rng = np.random.default_rng(semilla)
+    generos_item = {int(i): [g for g in gs.split("|") if g not in ("IMAX", "(no genres listed)", "")]
+                    for i, gs in zip(items["id"], items["generos"])}
+    todos = sorted({g for gs in generos_item.values() for g in gs})
+    favoritos = {}
+    for uid, df in interacciones.groupby("user_id"):
+        buenas = df[df["rating"] >= 4]
+        base = buenas if len(buenas) else df
+        conteo = pd.Series([g for i in base["item_id"] for g in generos_item[int(i)]]).value_counts()
+        # desempate por orden alfabético para que el resultado sea siempre el mismo
+        top = sorted(conteo.index, key=lambda g: (-conteo[g], g))[:cantidad]
+        if ruido and top:
+            otros = [g for g in todos if g not in top]
+            top[-1] = str(rng.choice(otros))
+        favoritos[uid] = {"generos_favoritos": top}
+    return favoritos
+
+
 def validacion_cruzada(fabrica: Callable[[], Recomendador], interacciones: pd.DataFrame, items: pd.DataFrame,
                        gs: Iterable[int] = (0, 1, 3, 5, 7), k: int = 10, pliegues: int = 5, semilla: int = 42,
                        atributos: dict | None = None) -> pd.DataFrame:
