@@ -23,7 +23,9 @@ src/recomendador/
     modelos.py             Modelos: aleatorio, popularidad, contenido, ítem-KNN, ALS y el híbrido
     evaluacion.py          Validación cruzada por usuarios, métricas @k y búsqueda de hiperparámetros
     app.py                 Servicio REST (FastAPI)
+    static/demo.html       Pantalla de demostración (una sola página, sin librerías)
 scripts/construir_bd.py    Arma data/recomendador.db a partir de data/raw (MovieLens)
+scripts/lanzar_demo.py     Lanza la demo para presentar el trabajo (sobre una copia de la base)
 data/raw/                  Datos de origen (MovieLens ml-latest-small)
 data/recomendador.db       Base de datos de ejemplo ya construida
 resultados/                Resultados de las búsquedas de hiperparámetros (los lee el notebook)
@@ -57,6 +59,23 @@ curl -X POST http://127.0.0.1:8000/user/593/preferences -H "Content-Type: applic
 ```
 
 Para correr las pruebas: `python -m pytest -q`
+
+## Demo para presentar el trabajo
+
+Hay una pantalla sencilla para mostrar el sistema funcionando, sin usar curl ni Swagger:
+
+```bash
+python scripts/lanzar_demo.py
+```
+
+Copia la base de ejemplo a `data/demo.db` (así la base que se entrega no se ensucia), levanta la API y abre http://127.0.0.1:8000/demo en el navegador. Cada vez que se corre, arranca de cero. Desde ahí se puede:
+
+- registrar un cliente nuevo con un alias y hasta 2 géneros favoritos, o elegir un cliente que ya tiene compras;
+- ver el carrusel con las 10 películas recomendadas y un cartelito que explica cuánto pesa cada parte del modelo (lo más vendido, películas parecidas y lo que compraron otros clientes);
+- comprar una película, con nota opcional, y ver cómo cambia el carrusel al instante;
+- comparar contra el carrusel actual del comitente (películas al azar).
+
+La demo usa los mismos endpoints de la API más tres que agregué sólo para la pantalla: `GET /demo`, `GET /user/{userId}/explain` y `GET /demo/usuarios` (más `GET /demo/aleatorio/{userId}`).
 
 Para abrir el notebook: `python -m notebook` y elegir `notebooks/TP_Final_CRISP-DM.ipynb`. Las búsquedas de hiperparámetros tardan alrededor de media hora, por eso sus resultados quedan guardados en `resultados/`. Si el archivo existe, el notebook lo lee; para recalcular todo hay que poner `RECALCULAR = True` en la Fase 4.
 
