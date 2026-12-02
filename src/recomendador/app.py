@@ -11,11 +11,21 @@ especificación original no trae:
     GET  /user/{userId}/preferences listar las preferencias del usuario
     GET  /items, GET /item/{itemId} consultar el catálogo
 
+y una pantalla de demostración para mostrar el sistema funcionando (no es parte de la
+especificación, la agregué para presentar el trabajo):
+    GET  /demo                      la página
+    GET  /user/{userId}/explain     cuánto pesa cada parte del híbrido para ese usuario
+    GET  /demo/usuarios             algunos usuarios de ejemplo (con distinta cantidad de compras)
+    GET  /demo/aleatorio/{userId}   un carrusel al azar, como el que tiene hoy el comitente
+
 Ejecutar:  uvicorn recomendador.app:app --app-dir src --reload
 Documentación interactiva: http://127.0.0.1:8000/docs
+Demo para presentar:       python scripts/lanzar_demo.py
 """
 from __future__ import annotations
 
+import pathlib
+import random
 import sqlite3
 import threading
 from contextlib import asynccontextmanager
@@ -23,13 +33,14 @@ from typing import Any, Optional
 
 from fastapi import FastAPI, HTTPException, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from . import datos, db
 from .modelos import Hibrido, hibrido_final
 
 REENTRENAR_CADA = 100  # nuevas preferencias acumuladas antes de recalcular similitudes
+PAGINA_DEMO = pathlib.Path(__file__).parent / "static" / "demo.html"
 
 
 # ------------------------------------------------------------------ esquemas
@@ -69,6 +80,20 @@ class Preference(BaseModel):
 class Error(BaseModel):
     code: str
     message: str
+
+
+class Explicacion(BaseModel):
+    compras: int
+    peso_colaborativo: float
+    peso_popularidad: float
+    peso_contenido: float
+    texto: str
+
+
+class UsuarioEjemplo(BaseModel):
+    id: int
+    username: str
+    compras: int
 
 
 def error(status: int, code: str, message: str):
@@ -201,3 +226,61 @@ def obtener_item(itemId: int):
     if it is None:
         error(404, "item_not_found", f"No existe el ítem {itemId}")
     return it
+
+
+# ------------------------------------------------------------------ demo
+def texto_explicacion(compras: int, pesos: dict, generos: list[str]) -> str:
+    """Frase en castellano que explica de dónde salen las recomendaciones."""
+    pct = lambda x: f"{x:.0%}"
+    if compras == 0 and pesos["contenido"] == 0:
+        return "Cliente sin compras y sin géneros favoritos: se le muestra lo más vendido."
+    if compras == 0:
+        return (f"Cliente sin compras: {pct(pesos['popularidad'])} lo más vendido y {pct(pesos['contenido'])} "
+                f"películas de los géneros que eligió ({', '.join(generos)}).")
+    plural = "compra" if compras == 1 else "compras"
+    return (f"Con {compras} {plural}: {pct(pesos['colaborativo'])} se basa en lo que compraron otros clientes parecidos, "
+            f"{pct(pesos['popularidad'])} en lo más vendido y {pct(pesos['contenido'])} en películas parecidas a las que compró.")
+
+
+@app.get("/demo", include_in_schema=False)
+def pagina_demo():
+    return FileResponse(PAGINA_DEMO, media_type="text/html")
+
+
+@app.get("/user/{userId}/explain", response_model=Explicacion, responses=ERRORES, tags=["Extensión: demo"],
+         summary="Explicar la recomendación",
+         description="Devuelve cuánto pesa cada parte del híbrido (colaborativo, popularidad y contenido) para este usuario.")
+def explicar(userId: int = Path(..., description="ID del usuario")):
+    u = usuario_o_404(userId)
+    historial = {p["item_id"]: p["rating"] for p in db.preferencias_usuario(estado.con, userId)}
+    with estado.lock:
+        pesos = estado.modelo.pesos(historial, u["attributes"])
+    generos = u["attributes"].get("generos_favoritos") or []
+    return {"compras": len(historial), "peso_colaborativo": pesos["colaborativo"],
+            "peso_popularidad": pesos["popularidad"], "peso_contenido": pesos["contenido"],
+            "texto": texto_explicacion(len(historial), pesos, generos)}
+
+
+@app.get("/demo/usuarios", response_model=list[UsuarioEjemplo], tags=["Extensión: demo"],
+         summary="Usuarios de ejemplo con distinta cantidad de compras")
+def usuarios_de_ejemplo():
+    filas = estado.con.execute(
+        """SELECT u.id, u.username, COUNT(p.id) AS compras FROM users u
+           LEFT JOIN preferences p ON p.user_id = u.id
+           WHERE u.username LIKE 'cliente_%' GROUP BY u.id ORDER BY u.id""").fetchall()
+    elegidos, usados = [], set()
+    for objetivo in (1, 3, 7, 20, 60):
+        mejor = min((f for f in filas if f["id"] not in usados), key=lambda f: (abs(f["compras"] - objetivo), f["id"]), default=None)
+        if mejor is not None:
+            usados.add(mejor["id"])
+            elegidos.append({"id": mejor["id"], "username": mejor["username"], "compras": mejor["compras"]})
+    return sorted(elegidos, key=lambda x: x["compras"])
+
+
+@app.get("/demo/aleatorio/{userId}", response_model=ItemArray, responses=ERRORES, tags=["Extensión: demo"],
+         summary="Carrusel al azar (el que tiene hoy el comitente)")
+def carrusel_aleatorio(userId: int = Path(..., description="ID del usuario"), n: int = Query(10, ge=1)):
+    usuario_o_404(userId)
+    vistos = {p["item_id"] for p in db.preferencias_usuario(estado.con, userId)}
+    disponibles = [i for i in db.listar_items(estado.con) if i["id"] not in vistos]
+    return {"items": random.sample(disponibles, min(n, len(disponibles)))}

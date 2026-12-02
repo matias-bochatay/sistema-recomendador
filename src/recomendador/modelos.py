@@ -284,6 +284,22 @@ class Hibrido(Recomendador):
             m.entrenar(interacciones, items)
         return self
 
+    def pesos(self, historial, atributos=None) -> dict:
+        """Cuánto pesa cada parte en la recomendación de este usuario (suman 1).
+
+        Sirve para explicar por qué se recomienda lo que se recomienda: es la
+        misma cuenta que hace puntajes(), pero devolviendo sólo los pesos.
+        """
+        n = len(historial)
+        hay_contenido = bool(np.any(self.cont.puntajes(historial, atributos)))
+        if n == 0:
+            c = self.c if self.c_frio is None else self.c_frio
+            c = c if hay_contenido else 0.0
+            return {"colaborativo": 0.0, "popularidad": 1 - c, "contenido": c}
+        w = n / (n + self.beta)
+        c = self.c if hay_contenido else 0.0
+        return {"colaborativo": w, "popularidad": (1 - w) * (1 - c), "contenido": (1 - w) * c}
+
     def puntajes(self, historial, atributos=None):
         n = len(historial)
         w = n / (n + self.beta)

@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carrusel de recomendaciones · Demo</title>
+<!--
+  Pantalla de demostración del sistema recomendador. Es una sola página, sin librerías:
+  habla con la misma API (los endpoints de la especificación más los de la demo).
+  La armé para mostrar el trabajo en el coloquio; no es parte de lo que pide la consigna.
+-->
+<style>
+  :root {
+    --fondo: #f4f6fa; --tarjeta: #ffffff; --texto: #111827; --texto2: #5b6472; --borde: #e3e7ee;
+    --acento: #2a78d6; --acento-oscuro: #1c5fb0; --colab: #2a78d6; --pop: #eda100; --cont: #1baf7a;
+    --sombra: 0 1px 2px rgba(16, 24, 40, .06), 0 4px 14px rgba(16, 24, 40, .06);
+    --radio: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fondo: #0f1318; --tarjeta: #181e26; --texto: #eef1f5; --texto2: #a3adbb; --borde: #2a3340;
+      --acento: #4b94ea; --acento-oscuro: #6aa9f0; --colab: #4b94ea; --pop: #f0b429; --cont: #2fc58f;
+      --sombra: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 18px rgba(0, 0, 0, .35);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--texto);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid color-mix(in srgb, var(--acento) 55%, transparent); outline-offset: 2px; }
+  h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--texto2); margin: 0 0 12px; font-weight: 650; }
+
+  header.top { display: flex; align-items: center; gap: 14px; padding: 18px 28px; border-bottom: 1px solid var(--borde);
+               background: var(--tarjeta); }
+  .logo { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; color: #fff; font-weight: 800;
+          background: linear-gradient(135deg, #2a78d6, #6250d6); letter-spacing: -1px; }
+  header.top h1 { font-size: 19px; margin: 0; line-height: 1.2; }
+  header.top p { margin: 0; color: var(--texto2); font-size: 13px; }
+  header.top a { margin-left: auto; color: var(--acento-oscuro); font-size: 13px; text-decoration: none; }
+  header.top a:hover { text-decoration: underline; }
+
+  .layout { display: grid; grid-template-columns: 330px 1fr; gap: 22px; padding: 22px 28px 40px; max-width: 1500px; margin: 0 auto; }
+  @media (max-width: 980px) { .layout { grid-template-columns: 1fr; padding: 16px; } }
+  .card { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: var(--radio); box-shadow: var(--sombra); }
+  .panel { padding: 18px; align-self: start; position: sticky; top: 16px; }
+  @media (max-width: 980px) { .panel { position: static; } }
+
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--fondo); border-radius: 10px; padding: 4px; margin-bottom: 16px; }
+  .tabs button { border: 0; background: transparent; padding: 8px 10px; border-radius: 7px; color: var(--texto2); font-weight: 600; }
+  .tabs button[aria-selected="true"] { background: var(--tarjeta); color: var(--texto); box-shadow: var(--sombra); }
+
+  label.campo { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .ayuda { color: var(--texto2); font-size: 12.5px; margin: 4px 0 10px; }
+  input[type=text], input[type=number] { width: 100%; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 10px; background: var(--fondo); }
+  input:focus { border-color: var(--acento); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--acento) 25%, transparent); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 16px; }
+  .chip { border: 1px solid var(--borde); background: var(--fondo); padding: 5px 11px; border-radius: 999px; font-size: 13px; color: var(--texto); }
+  .chip[aria-pressed="true"] { background: var(--acento); border-color: var(--acento); color: #fff; }
+  .chip[disabled] { opacity: .45; cursor: not-allowed; }
+
+  .boton { border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 650; background: var(--acento); color: #fff; width: 100%; }
+  .boton:hover { background: var(--acento-oscuro); }
+  .boton.sec { background: transparent; border: 1px solid var(--borde); color: var(--texto); }
+  .boton.sec:hover { background: var(--fondo); }
+
+  .lista-usuarios { display: grid; gap: 8px; margin-bottom: 14px; }
+  .usuario-op { display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--borde); background: var(--fondo);
+                border-radius: 10px; padding: 9px 12px; text-align: left; }
+  .usuario-op:hover { border-color: var(--acento); }
+  .usuario-op small { color: var(--texto2); }
+
+  .escenario { min-width: 0; }
+  .barra-cliente { display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin-bottom: 16px; flex-wrap: wrap; }
+  .avatar { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff;
+            background: linear-gradient(135deg, #6250d6, #2a78d6); }
+  .barra-cliente .quien { line-height: 1.25; }
+  .barra-cliente .quien b { font-size: 16px; }
+  .barra-cliente .quien span { color: var(--texto2); font-size: 13px; }
+  .insignia { background: color-mix(in srgb, var(--acento) 14%, transparent); color: var(--acento-oscuro); border-radius: 999px; padding: 3px 11px; font-size: 13px; font-weight: 650; }
+  .modo { margin-left: auto; display: flex; background: var(--fondo); border-radius: 10px; padding: 4px; }
+  .modo button { border: 0; background: transparent; padding: 7px 13px; border-radius: 7px; color: var(--texto2); font-weight: 600; font-size: 13.5px; }
+  .modo button[aria-pressed="true"] { background: var(--tarjeta); color: var(--texto); box-shadow: var(--sombra); }
+
+  .porque { padding: 16px 18px; margin-bottom: 22px; }
+  .porque p { margin: 0 0 12px; }
+  .pesos { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--fondo); }
+  .pesos div { transition: width .5s ease; }
+  .leyenda { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 13px; color: var(--texto2); }
+  .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+  .cabecera-carrusel { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .flechas { display: flex; gap: 8px; }
+  .flechas button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--borde); background: var(--tarjeta); font-size: 18px; line-height: 1; }
+  .flechas button:hover { border-color: var(--acento); color: var(--acento); }
+  .carrusel { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 6px 4px 18px; scroll-behavior: smooth; }
+  .carrusel::-webkit-scrollbar { height: 8px; }
+  .carrusel::-webkit-scrollbar-thumb { background: var(--borde); border-radius: 8px; }
+  .peli { flex: 0 0 218px; scroll-snap-align: start; overflow: hidden; display: flex; flex-direction: column; transition: transform .2s ease, opacity .3s ease; }
+  .peli:hover { transform: translateY(-3px); }
+  .peli.sale { opacity: 0; transform: scale(.94); }
+  .afiche { height: 112px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; color: #fff; }
+  .afiche .puesto { font-size: 12px; font-weight: 700; opacity: .85; }
+  .afiche .anio { font-size: 30px; font-weight: 800; letter-spacing: -1px; opacity: .95; line-height: 1; }
+  .peli .cuerpo { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .peli h3 { font-size: 15px; line-height: 1.25; margin: 0; min-height: 38px; }
+  .generos { display: flex; flex-wrap: wrap; gap: 5px; }
+  .generos span { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--fondo); color: var(--texto2); border: 1px solid var(--borde); }
+  .estrellas { display: flex; align-items: center; gap: 2px; margin-top: auto; }
+  .estrellas button { border: 0; background: transparent; font-size: 20px; line-height: 1; padding: 0 1px; color: var(--borde); }
+  .estrellas button.on { color: #f0a500; }
+  .estrellas small { margin-left: 6px; color: var(--texto2); font-size: 12px; }
+
+  .historial { margin-top: 6px; padding: 16px 18px; }
+  .item-historial { display: inline-flex; align-items: center; gap: 7px; margin: 0 8px 8px 0; padding: 5px 11px; border-radius: 999px;
+                    background: var(--fondo); border: 1px solid var(--borde); font-size: 13px; }
+  .item-historial em { font-style: normal; color: #f0a500; font-size: 12px; }
+  .vacio { padding: 54px 24px; text-align: center; color: var(--texto2); }
+  .vacio b { display: block; color: var(--texto); font-size: 18px; margin-bottom: 6px; }
+  .toast { position: fixed; bottom: 22px; left: 50%; transform: translate(-50%, 30px); opacity: 0; background: #111827; color: #fff; padding: 11px 18px;
+           border-radius: 11px; box-shadow: var(--sombra); transition: all .3s ease; pointer-events: none; z-index: 5; max-width: 90vw; }
+  .toast.visible { opacity: 1; transform: translate(-50%, 0); }
+  .toast.error { background: #b42318; }
+  footer { text-align: center; color: var(--texto2); font-size: 12.5px; padding: 0 16px 30px; }
+  .oculto { display: none !important; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo" aria-hidden="true">R</div>
+  <div>
+    <h1>Carrusel de recomendaciones</h1>
+    <p>Demo del sistema recomendador de películas · Ciencia de Datos</p>
+  </div>
+  <a href="/docs" target="_blank" rel="noopener">Documentación de la API ↗</a>
+</header>
+
+<div class="layout">
+  <aside class="card panel">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-nuevo" aria-selected="true">Cliente nuevo</button>
+      <button role="tab" id="tab-existente" aria-selected="false">Cliente existente</button>
+    </div>
+
+    <div id="vista-nuevo">
+      <label class="campo" for="alias">Alias</label>
+      <input type="text" id="alias" placeholder="por ejemplo: pepitaLaPistolera" maxlength="60" autocomplete="off">
+      <p class="ayuda">Usamos un alias, no el email ni el nombre real.</p>
+      <label class="campo">Géneros favoritos <span style="font-weight:400;color:var(--texto2)">(opcional, hasta 2)</span></label>
+      <div class="chips" id="generos"></div>
+      <button class="boton" id="registrar">Registrar y ver recomendaciones</button>
+    </div>
+
+    <div id="vista-existente" class="oculto">
+      <p class="ayuda" style="margin-top:0">Clientes del historial de ejemplo, con distinta cantidad de compras:</p>
+      <div class="lista-usuarios" id="usuarios"></div>
+      <label class="campo" for="id-usuario">O buscar por id</label>
+      <div style="display:flex; gap:8px">
+        <input type="number" id="id-usuario" min="1" placeholder="1 a 592">
+        <button class="boton sec" id="cargar-id" style="width:auto">Cargar</button>
+      </div>
+    </div>
+  </aside>
+
+  <section class="escenario">
+    <div id="vacio" class="card vacio">
+      <b>Elegí un cliente para empezar</b>
+      Registrá un cliente nuevo (con o sin géneros favoritos) o elegí uno que ya tenga compras, y mirá cómo cambia el carrusel.
+    </div>
+
+    <div id="escena" class="oculto">
+      <div class="card barra-cliente">
+        <div class="avatar" id="avatar">?</div>
+        <div class="quien"><b id="nombre"></b><br><span id="detalle"></span></div>
+        <span class="insignia" id="insignia"></span>
+        <div class="modo" role="group" aria-label="Qué carrusel mostrar">
+          <button id="modo-nuevo" aria-pressed="true">Carrusel nuevo</button>
+          <button id="modo-azar" aria-pressed="false">Carrusel actual (azar)</button>
+        </div>
+      </div>
+
+      <div class="card porque">
+        <h2 style="margin-bottom:8px">¿Por qué estas películas?</h2>
+        <p id="texto-porque"></p>
+        <div id="bloque-pesos">
+          <div class="pesos" id="pesos"></div>
+          <div class="leyenda">
+            <span><i style="background:var(--colab)"></i>Lo que compraron otros clientes parecidos <b id="p-colab"></b></span>
+            <span><i style="background:var(--pop)"></i>Lo más vendido <b id="p-pop"></b></span>
+            <span><i style="background:var(--cont)"></i>Películas parecidas por género y época <b id="p-cont"></b></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cabecera-carrusel">
+        <h2 id="titulo-carrusel" style="margin:0">Recomendadas para este cliente</h2>
+        <div class="flechas">
+          <button id="izq" aria-label="Anterior">‹</button>
+          <button id="der" aria-label="Siguiente">›</button>
+        </div>
+      </div>
+      <div class="carrusel" id="carrusel"></div>
+
+      <div class="card historial">
+        <h2>Historial de compras <span id="cuenta-historial" style="text-transform:none;letter-spacing:0"></span></h2>
+        <div id="historial"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<footer>Datos de ejemplo: MovieLens. Esta demo trabaja sobre una copia de la base de datos.</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const N_CARRUSEL = 10;
+const MATIZ = { Action: 8, Adventure: 28, Animation: 285, Children: 330, Comedy: 45, Crime: 218, Drama: 205, Fantasy: 268,
+                Horror: 350, Musical: 308, Mystery: 242, Romance: 338, "Sci-Fi": 190, Thriller: 214, War: 100, Western: 32 };
+const estado = { usuario: null, modo: "nuevo", catalogo: new Map(), generosElegidos: new Set() };
+
+/* ---------- utilidades ---------- */
+async function api(ruta, opciones) {
+  const r = await fetch(ruta, opciones);
+  const cuerpo = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(cuerpo.message || ("Error " + r.status));
+  return cuerpo;
+}
+const post = (ruta, datos) => api(ruta, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos) });
+
+function crear(etiqueta, props = {}, hijos = []) {
+  const nodo = document.createElement(etiqueta);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "texto") nodo.textContent = v;
+    else if (k === "clase") nodo.className = v;
+    else if (k.startsWith("on")) nodo.addEventListener(k.slice(2), v);
+    else nodo.setAttribute(k, v);
+  }
+  for (const h of [].concat(hijos)) nodo.append(h);
+  return nodo;
+}
+
+let temporizador;
+function aviso(texto, error = false) {
+  const t = $("toast");
+  t.textContent = texto;
+  t.className = "toast visible" + (error ? " error" : "");
+  clearTimeout(temporizador);
+  temporizador = setTimeout(() => (t.className = "toast"), 3200);
+}
+
+const estrellasTexto = (nota) => (nota ? "★".repeat(Math.round(nota)) : "");
+const fondoPeli = (generos) => {
+  const h = MATIZ[generos[0]] ?? 215;
+  return `linear-gradient(135deg, hsl(${h} 62% 42%), hsl(${(h + 38) % 360} 66% 28%))`;
+};
+
+/* ---------- panel de la izquierda ---------- */
+function pestana(cual) {
+  const nuevo = cual === "nuevo";
+  $("tab-nuevo").setAttribute("aria-selected", nuevo);
+  $("tab-existente").setAttribute("aria-selected", !nuevo);
+  $("vista-nuevo").classList.toggle("oculto", !nuevo);
+  $("vista-existente").classList.toggle("oculto", nuevo);
+}
+
+function dibujarGeneros(lista) {
+  const cont = $("generos");
+  cont.replaceChildren();
+  for (const g of lista) {
+    const chip = crear("button", { clase: "chip", type: "button", "aria-pressed": "false", texto: g });
+    chip.addEventListener("click", () => {
+      if (estado.generosElegidos.has(g)) estado.generosElegidos.delete(g);
+      else if (estado.generosElegidos.size < 2) estado.generosElegidos.add(g);
+      for (const c of cont.children) {
+        const activo = estado.generosElegidos.has(c.textContent);
+        c.setAttribute("aria-pressed", activo);
+        c.disabled = !activo && estado.generosElegidos.size >= 2;
+      }
+    });
+    cont.append(chip);
+  }
+}
+
+function dibujarUsuariosEjemplo(lista) {
+  const cont = $("usuarios");
+  cont.replaceChildren();
+  for (const u of lista) {
+    const texto = u.compras === 1 ? "1 compra" : `${u.compras} compras`;
+    cont.append(crear("button", { clase: "usuario-op", type: "button", onclick: () => cargarUsuario(u.id) },
+      [crear("span", { texto: u.username }), crear("small", { texto })]));
+  }
+}
+
+async function registrar() {
+  const alias = $("alias").value.trim();
+  if (!alias) { aviso("Escribí un alias para el cliente", true); $("alias").focus(); return; }
+  try {
+    const atributos = estado.generosElegidos.size ? { generos_favoritos: [...estado.generosElegidos] } : {};
+    const u = await post("/user", { username: alias, attributes: atributos });
+    aviso(`Cliente "${u.username}" registrado`);
+    $("alias").value = "";
+    estado.generosElegidos.clear();   // deja los géneros listos para el próximo cliente
+    for (const c of $("generos").children) { c.setAttribute("aria-pressed", "false"); c.disabled = false; }
+    await cargarUsuario(u.id);
+  } catch (e) { aviso(e.message, true); }
+}
+
+/* ---------- escena principal ---------- */
+async function cargarUsuario(id) {
+  try {
+    estado.usuario = await api(`/user/${id}`);
+    $("vacio").classList.add("oculto");
+    $("escena").classList.remove("oculto");
+    await refrescar();
+  } catch (e) { aviso(e.message, true); }
+}
+
+async function refrescar() {
+  const u = estado.usuario;
+  const [prefs, explicacion] = await Promise.all([api(`/user/${u.id}/preferences`), api(`/user/${u.id}/explain`)]);
+  const ruta = estado.modo === "nuevo" ? `/user/${u.id}/recommend?n=${N_CARRUSEL}` : `/demo/aleatorio/${u.id}?n=${N_CARRUSEL}`;
+  const recomendadas = (await api(ruta)).items;
+
+  $("avatar").textContent = u.username.replace(/^cliente_/, "").slice(0, 2).toUpperCase();
+  $("nombre").textContent = u.username;
+  const favs = (u.attributes.generos_favoritos || []).join(", ");
+  $("detalle").textContent = `id ${u.id}` + (favs ? ` · le gustan: ${favs}` : "");
+  $("insignia").textContent = prefs.length === 1 ? "1 compra" : `${prefs.length} compras`;
+
+  dibujarPorQue(explicacion);
+  dibujarCarrusel(recomendadas);
+  dibujarHistorial(prefs);
+}
+
+function dibujarPorQue(e) {
+  const azar = estado.modo === "azar";
+  $("bloque-pesos").classList.toggle("oculto", azar);
+  $("texto-porque").textContent = azar
+    ? "Así es el carrusel de hoy: películas elegidas al azar, sin tener en cuenta qué le gusta a este cliente."
+    : e.texto;
+  $("titulo-carrusel").textContent = azar ? "Carrusel actual (al azar)" : "Recomendadas para este cliente";
+  const partes = [["pesos-colab", e.peso_colaborativo, "var(--colab)"], ["pesos-pop", e.peso_popularidad, "var(--pop)"],
+                  ["pesos-cont", e.peso_contenido, "var(--cont)"]];
+  $("pesos").replaceChildren(...partes.filter(([, v]) => v > 0.0005)
+    .map(([, v, color]) => crear("div", { style: `width:${(v * 100).toFixed(1)}%;background:${color}`, title: `${(v * 100).toFixed(0)}%` })));
+  $("p-colab").textContent = `${Math.round(e.peso_colaborativo * 100)}%`;
+  $("p-pop").textContent = `${Math.round(e.peso_popularidad * 100)}%`;
+  $("p-cont").textContent = `${Math.round(e.peso_contenido * 100)}%`;
+}
+
+function dibujarCarrusel(items) {
+  const cont = $("carrusel");
+  cont.replaceChildren();
+  items.forEach((it, i) => {
+    const generos = it.attributes.generos.filter((g) => g !== "IMAX");
+    let nota = 0;
+    const etiqueta = crear("small", { texto: "sin nota" });
+    const botones = [1, 2, 3, 4, 5].map((n) => crear("button", {
+      type: "button", "aria-label": `${n} estrellas`, texto: "★",
+      onclick: () => {
+        nota = nota === n ? 0 : n;
+        botones.forEach((b, j) => b.classList.toggle("on", j < nota));
+        etiqueta.textContent = nota ? `${nota} de 5` : "sin nota";
+      },
+    }));
+    const tarjeta = crear("article", { clase: "card peli" }, [
+      crear("div", { clase: "afiche", style: `background:${fondoPeli(generos)}` },
+        [crear("span", { clase: "puesto", texto: `#${i + 1}` }), crear("span", { clase: "anio", texto: it.attributes.anio ?? "" })]),
+      crear("div", { clase: "cuerpo" }, [
+        crear("h3", { texto: it.name }),
+        crear("div", { clase: "generos" }, generos.slice(0, 3).map((g) => crear("span", { texto: g }))),
+        crear("div", { clase: "estrellas", title: "Nota opcional" }, [...botones, etiqueta]),
+        crear("button", { clase: "boton", type: "button", texto: "Comprar", onclick: () => comprar(it, nota, tarjeta) }),
+      ]),
+    ]);
+    cont.append(tarjeta);
+  });
+  cont.scrollLeft = 0;
+}
+
+function dibujarHistorial(prefs) {
+  const cont = $("historial");
+  $("cuenta-historial").textContent = prefs.length ? `(${prefs.length})` : "";
+  if (!prefs.length) {
+    cont.replaceChildren(crear("p", { clase: "ayuda", texto: "Todavía no compró nada. Probá comprar una película del carrusel y mirá cómo cambia la lista." }));
+    return;
+  }
+  const recientes = [...prefs].reverse().slice(0, 24);
+  cont.replaceChildren(...recientes.map((p) => crear("span", { clase: "item-historial" }, [
+    crear("span", { texto: estado.catalogo.get(p.item_id)?.name ?? `#${p.item_id}` }),
+    ...(p.rating ? [crear("em", { texto: estrellasTexto(p.rating) })] : []),
+  ])));
+  if (prefs.length > recientes.length) cont.append(crear("span", { clase: "ayuda", texto: `… y ${prefs.length - recientes.length} más` }));
+}
+
+async function comprar(item, nota, tarjeta) {
+  try {
+    const cuerpo = { item_id: item.id };
+    if (nota) cuerpo.rating = nota;
+    await post(`/user/${estado.usuario.id}/preferences`, cuerpo);
+    tarjeta.classList.add("sale");
+    aviso(`Compró "${item.name}"` + (nota ? ` (${nota}★)` : ""));
+    setTimeout(refrescar, 280);
+  } catch (e) { aviso(e.message, true); }
+}
+
+function cambiarModo(modo) {
+  estado.modo = modo;
+  $("modo-nuevo").setAttribute("aria-pressed", modo === "nuevo");
+  $("modo-azar").setAttribute("aria-pressed", modo === "azar");
+  if (estado.usuario) refrescar();
+}
+
+/* ---------- arranque ---------- */
+async function iniciar() {
+  $("tab-nuevo").addEventListener("click", () => pestana("nuevo"));
+  $("tab-existente").addEventListener("click", () => pestana("existente"));
+  $("registrar").addEventListener("click", registrar);
+  $("alias").addEventListener("keydown", (e) => e.key === "Enter" && registrar());
+  $("cargar-id").addEventListener("click", () => $("id-usuario").value && cargarUsuario($("id-usuario").value));
+  $("id-usuario").addEventListener("keydown", (e) => e.key === "Enter" && $("cargar-id").click());
+  $("modo-nuevo").addEventListener("click", () => cambiarModo("nuevo"));
+  $("modo-azar").addEventListener("click", () => cambiarModo("azar"));
+  $("izq").addEventListener("click", () => $("carrusel").scrollBy({ left: -460 }));
+  $("der").addEventListener("click", () => $("carrusel").scrollBy({ left: 460 }));
+  try {
+    const [items, ejemplo] = await Promise.all([api("/items"), api("/demo/usuarios")]);
+    for (const it of items.items) estado.catalogo.set(it.id, it);
+    const generos = [...new Set(items.items.flatMap((i) => i.attributes.generos))].filter((g) => g !== "IMAX").sort();
+    dibujarGeneros(generos);
+    dibujarUsuariosEjemplo(ejemplo);
+  } catch (e) { aviso("No se pudo conectar con la API: " + e.message, true); }
+}
+iniciar();
+</script>
+</body>
+</html>
