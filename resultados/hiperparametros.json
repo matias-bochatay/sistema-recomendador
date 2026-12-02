@@ -16,6 +16,7 @@
   "hibrido": {
     "colaborativo": "item_knn",
     "beta": 0.5,
-    "peso_contenido": 0.25
+    "peso_contenido": 0.25,
+    "peso_contenido_frio": 0.4
   }
 }
