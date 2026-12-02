@@ -72,7 +72,7 @@ python scripts/lanzar_demo.py
 
 Copia la base de ejemplo a `data/demo.db` (así la base que se entrega no se ensucia), carga cuatro clientes de demostración (`data/demo_clientes.json`: `ana_comedia` sin compras, `lucas_animacion` con 2, `sofia_accion` con 5 y `martin_drama` con 8), levanta la API y abre http://127.0.0.1:8000/demo en el navegador. Por defecto arranca de cero cada vez; con `python scripts/lanzar_demo.py --conservar` se mantiene lo que se haya creado en la demo anterior. Desde ahí se puede:
 
-- registrar un cliente nuevo con un alias y hasta 2 géneros favoritos, o elegir un cliente que ya tiene compras;
+- registrar un cliente nuevo con un alias y hasta 2 géneros favoritos, o elegir uno que ya tiene compras: la lista trae primero algunos clientes de ejemplo y después los 592 de la base, con scroll (también se puede buscar por id);
 - ver el carrusel con las 10 películas recomendadas y un cartelito que explica cuánto pesa cada parte del modelo (lo más vendido, películas parecidas y lo que compraron otros clientes);
 - comprar una película, con nota opcional, y ver cómo cambia el carrusel al instante;
 - comparar contra el carrusel actual del comitente (películas al azar).

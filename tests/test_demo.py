@@ -27,6 +27,7 @@ def test_la_pagina_de_la_demo_se_sirve(cliente):
     assert r.status_code == 200
     assert "text/html" in r.headers["content-type"]
     assert "Carrusel de recomendaciones" in r.text
+    assert r.headers["cache-control"] == "no-store"
 
 
 def test_explicacion_de_un_usuario_nuevo_sin_generos(cliente):
@@ -105,3 +106,12 @@ def test_carrusel_aleatorio_no_repite_ni_incluye_lo_comprado(cliente):
     ids = [i["id"] for i in r.json()["items"]]
     vistos = {p["item_id"] for p in cliente.get("/user/1/preferences").json()}
     assert len(ids) == 10 and len(set(ids)) == 10 and not set(ids) & vistos
+
+
+def test_lista_de_todos_los_clientes(cliente):
+    todos = cliente.get("/demo/clientes").json()
+    ids = [u["id"] for u in todos]
+    assert len(todos) >= 592 and ids == sorted(ids) and len(set(ids)) == len(ids)
+    primero = next(u for u in todos if u["id"] == 1)
+    assert primero["username"] == "cliente_0001"
+    assert primero["compras"] == len(cliente.get("/user/1/preferences").json())

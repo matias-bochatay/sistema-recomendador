@@ -16,6 +16,7 @@ especificación, la agregué para presentar el trabajo):
     GET  /demo                      la página
     GET  /user/{userId}/explain     cuánto pesa cada parte del híbrido para ese usuario
     GET  /demo/usuarios             algunos usuarios de ejemplo (con distinta cantidad de compras)
+    GET  /demo/clientes             todos los clientes, para la lista con scroll
     GET  /demo/aleatorio/{userId}   un carrusel al azar, como el que tiene hoy el comitente
 
 Ejecutar:  uvicorn recomendador.app:app --app-dir src --reload
@@ -243,7 +244,8 @@ def texto_explicacion(compras: int, pesos: dict, generos: list[str]) -> str:
 
 @app.get("/demo", include_in_schema=False)
 def pagina_demo():
-    return FileResponse(PAGINA_DEMO, media_type="text/html")
+    # sin caché, así el navegador siempre muestra la última versión de la página
+    return FileResponse(PAGINA_DEMO, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/user/{userId}/explain", response_model=Explicacion, responses=ERRORES, tags=["Extensión: demo"],
@@ -280,6 +282,15 @@ def usuarios_de_ejemplo():
            LEFT JOIN preferences p ON p.user_id = u.id
            WHERE u.username NOT LIKE 'cliente_%' GROUP BY u.id ORDER BY u.id DESC LIMIT 8""").fetchall()
     return historicos + [{"id": o["id"], "username": o["username"], "compras": o["compras"]} for o in reversed(otros)]
+
+
+@app.get("/demo/clientes", response_model=list[UsuarioEjemplo], tags=["Extensión: demo"],
+         summary="Todos los clientes con su cantidad de compras")
+def todos_los_clientes():
+    filas = estado.con.execute(
+        """SELECT u.id, u.username, COUNT(p.id) AS compras FROM users u
+           LEFT JOIN preferences p ON p.user_id = u.id GROUP BY u.id ORDER BY u.id""").fetchall()
+    return [{"id": f["id"], "username": f["username"], "compras": f["compras"]} for f in filas]
 
 
 @app.get("/demo/aleatorio/{userId}", response_model=ItemArray, responses=ERRORES, tags=["Extensión: demo"],

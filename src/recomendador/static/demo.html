@@ -65,7 +65,10 @@
   .boton.sec { background: transparent; border: 1px solid var(--borde); color: var(--texto); }
   .boton.sec:hover { background: var(--fondo); }
 
-  .lista-usuarios { display: grid; gap: 8px; margin-bottom: 14px; }
+  .lista-usuarios { display: grid; gap: 8px; margin-bottom: 14px; max-height: 440px; overflow-y: auto; padding-right: 6px;
+                    align-content: start; scrollbar-width: thin; scrollbar-color: var(--borde) transparent; }
+  .lista-usuarios .separador { font-size: 12px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--texto2); margin: 8px 0 0; }
+  .usuario-op.activo { border-color: var(--acento); background: color-mix(in srgb, var(--acento) 12%, var(--fondo)); }
   .usuario-op { display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--borde); background: var(--fondo);
                 border-radius: 10px; padding: 9px 12px; text-align: left; }
   .usuario-op:hover { border-color: var(--acento); }
@@ -281,14 +284,36 @@ function dibujarGeneros(lista) {
   }
 }
 
-function dibujarUsuariosEjemplo(lista) {
+const textoCompras = (n) => (n === 1 ? "1 compra" : `${n} compras`);
+
+// Primero van los clientes de ejemplo y después todos los demás (del 1 al último), con scroll.
+function dibujarClientes(ejemplos, todos) {
   const cont = $("usuarios");
+  const posicion = cont.scrollTop;
   cont.replaceChildren();
-  for (const u of lista) {
-    const texto = u.compras === 1 ? "1 compra" : `${u.compras} compras`;
-    cont.append(crear("button", { clase: "usuario-op", type: "button", onclick: () => cargarUsuario(u.id) },
-      [crear("span", { texto: u.username }), crear("small", { texto })]));
+  const fila = (u) => crear("button", { clase: "usuario-op", type: "button", "data-id": u.id, onclick: () => cargarUsuario(u.id) },
+    [crear("span", { texto: u.username }), crear("small", { texto: textoCompras(u.compras) })]);
+  ejemplos.forEach((u) => cont.append(fila(u)));
+  const usados = new Set(ejemplos.map((u) => u.id));
+  cont.append(crear("div", { clase: "separador", texto: `Todos los clientes (${todos.length})` }));
+  todos.filter((u) => !usados.has(u.id)).forEach((u) => cont.append(fila(u)));
+  cont.scrollTop = posicion;
+  marcarSeleccion();
+}
+
+async function cargarListas() {
+  const [ejemplos, todos] = await Promise.all([api("/demo/usuarios"), api("/demo/clientes")]);
+  dibujarClientes(ejemplos, todos);
+}
+
+function marcarSeleccion() {
+  for (const b of $("usuarios").querySelectorAll(".usuario-op")) {
+    b.classList.toggle("activo", estado.usuario && Number(b.dataset.id) === estado.usuario.id);
   }
+}
+
+function actualizarCuenta(id, compras) {
+  for (const b of $("usuarios").querySelectorAll(`.usuario-op[data-id="${id}"]`)) b.querySelector("small").textContent = textoCompras(compras);
 }
 
 async function registrar() {
@@ -301,6 +326,7 @@ async function registrar() {
     $("alias").value = "";
     estado.generosElegidos.clear();   // deja los géneros listos para el próximo cliente
     for (const c of $("generos").children) { c.setAttribute("aria-pressed", "false"); c.disabled = false; }
+    await cargarListas();
     await cargarUsuario(u.id);
   } catch (e) { aviso(e.message, true); }
 }
@@ -325,7 +351,9 @@ async function refrescar() {
   $("nombre").textContent = u.username;
   const favs = (u.attributes.generos_favoritos || []).join(", ");
   $("detalle").textContent = `id ${u.id}` + (favs ? ` · ${favs}` : "");
-  $("insignia").textContent = prefs.length === 1 ? "1 compra" : `${prefs.length} compras`;
+  $("insignia").textContent = textoCompras(prefs.length);
+  marcarSeleccion();
+  actualizarCuenta(u.id, prefs.length);
 
   dibujarPorQue(explicacion);
   dibujarCarrusel(recomendadas);
@@ -422,11 +450,11 @@ async function iniciar() {
   $("izq").addEventListener("click", () => $("carrusel").scrollBy({ left: -460 }));
   $("der").addEventListener("click", () => $("carrusel").scrollBy({ left: 460 }));
   try {
-    const [items, ejemplo] = await Promise.all([api("/items"), api("/demo/usuarios")]);
+    const items = await api("/items");
     for (const it of items.items) estado.catalogo.set(it.id, it);
     const generos = [...new Set(items.items.flatMap((i) => i.attributes.generos))].filter((g) => g !== "IMAX").sort();
     dibujarGeneros(generos);
-    dibujarUsuariosEjemplo(ejemplo);
+    await cargarListas();
   } catch (e) { aviso("No se pudo conectar con la API: " + e.message, true); }
 }
 iniciar();
