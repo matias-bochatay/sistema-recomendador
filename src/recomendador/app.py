@@ -261,7 +261,7 @@ def explicar(userId: int = Path(..., description="ID del usuario")):
 
 
 @app.get("/demo/usuarios", response_model=list[UsuarioEjemplo], tags=["Extensión: demo"],
-         summary="Usuarios de ejemplo con distinta cantidad de compras")
+         summary="Usuarios de ejemplo (del historial y de la demo)")
 def usuarios_de_ejemplo():
     filas = estado.con.execute(
         """SELECT u.id, u.username, COUNT(p.id) AS compras FROM users u
@@ -273,7 +273,13 @@ def usuarios_de_ejemplo():
         if mejor is not None:
             usados.add(mejor["id"])
             elegidos.append({"id": mejor["id"], "username": mejor["username"], "compras": mejor["compras"]})
-    return sorted(elegidos, key=lambda x: x["compras"])
+    historicos = sorted(elegidos, key=lambda x: x["compras"])
+    # después van los clientes que no son del historial (los de la demo y los que se crearon en la pantalla)
+    otros = estado.con.execute(
+        """SELECT u.id, u.username, COUNT(p.id) AS compras FROM users u
+           LEFT JOIN preferences p ON p.user_id = u.id
+           WHERE u.username NOT LIKE 'cliente_%' GROUP BY u.id ORDER BY u.id DESC LIMIT 8""").fetchall()
+    return historicos + [{"id": o["id"], "username": o["username"], "compras": o["compras"]} for o in reversed(otros)]
 
 
 @app.get("/demo/aleatorio/{userId}", response_model=ItemArray, responses=ERRORES, tags=["Extensión: demo"],

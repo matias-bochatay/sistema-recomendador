@@ -1,0 +1,40 @@
+[
+  {
+    "username": "ana_comedia",
+    "generos_favoritos": ["Comedy", "Romance"],
+    "compras": []
+  },
+  {
+    "username": "lucas_animacion",
+    "generos_favoritos": ["Animation", "Children"],
+    "compras": [
+      {"pelicula": "Toy Story", "nota": 5},
+      {"pelicula": "Shrek", "nota": 4}
+    ]
+  },
+  {
+    "username": "sofia_accion",
+    "generos_favoritos": ["Action", "Sci-Fi"],
+    "compras": [
+      {"pelicula": "Matrix, The", "nota": 5},
+      {"pelicula": "Terminator 2: Judgment Day", "nota": 4},
+      {"pelicula": "Star Wars: Episode IV - A New Hope", "nota": 5},
+      {"pelicula": "Die Hard", "nota": 4},
+      {"pelicula": "Jurassic Park"}
+    ]
+  },
+  {
+    "username": "martin_drama",
+    "generos_favoritos": ["Drama", "Crime"],
+    "compras": [
+      {"pelicula": "Godfather, The", "nota": 5},
+      {"pelicula": "Shawshank Redemption, The", "nota": 5},
+      {"pelicula": "Pulp Fiction", "nota": 4},
+      {"pelicula": "Goodfellas", "nota": 4},
+      {"pelicula": "Silence of the Lambs, The", "nota": 4},
+      {"pelicula": "Fight Club"},
+      {"pelicula": "Seven (a.k.a. Se7en)", "nota": 4.5},
+      {"pelicula": "Fargo"}
+    ]
+  }
+]

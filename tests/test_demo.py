@@ -66,9 +66,37 @@ def test_usuario_inexistente_en_la_explicacion(cliente):
 
 def test_usuarios_de_ejemplo_con_distinta_cantidad_de_compras(cliente):
     usuarios = cliente.get("/demo/usuarios").json()
-    assert 3 <= len(usuarios) <= 6
-    compras = [u["compras"] for u in usuarios]
-    assert compras == sorted(compras) and len(set(u["id"] for u in usuarios)) == len(usuarios)
+    historicos = [u for u in usuarios if u["username"].startswith("cliente_")]
+    assert 3 <= len(historicos) <= 6
+    compras = [u["compras"] for u in historicos]
+    assert compras == sorted(compras)
+    assert len(set(u["id"] for u in usuarios)) == len(usuarios)
+
+
+def test_los_clientes_creados_aparecen_en_la_lista(cliente):
+    uid = cliente.post("/user", json={"username": "aparece_en_la_lista"}).json()["id"]
+    assert uid in [u["id"] for u in cliente.get("/demo/usuarios").json()]
+
+
+def test_clientes_de_demostracion(tmp_path):
+    # los clientes del archivo se cargan, con sus compras, y no se duplican si se vuelve a correr
+    import json
+    import shutil
+
+    import lanzar_demo
+    from recomendador import db
+
+    copia = tmp_path / "demo.db"
+    shutil.copyfile(lanzar_demo.ORIGEN, copia)
+    archivo = json.loads(lanzar_demo.CLIENTES.read_text(encoding="utf-8"))
+    assert lanzar_demo.sembrar(copia) == len(archivo)
+    assert lanzar_demo.sembrar(copia) == 0
+    con = db.conectar(copia)
+    for c in archivo:
+        fila = con.execute("SELECT id FROM users WHERE username = ?", (c["username"],)).fetchone()
+        n = con.execute("SELECT COUNT(*) FROM preferences WHERE user_id = ?", (fila["id"],)).fetchone()[0]
+        assert n == len(c["compras"])
+    con.close()
 
 
 def test_carrusel_aleatorio_no_repite_ni_incluye_lo_comprado(cliente):

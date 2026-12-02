@@ -26,6 +26,7 @@ src/recomendador/
     static/demo.html       Pantalla de demostración (una sola página, sin librerías)
 scripts/construir_bd.py    Arma data/recomendador.db a partir de data/raw (MovieLens)
 scripts/lanzar_demo.py     Lanza la demo para presentar el trabajo (sobre una copia de la base)
+data/demo_clientes.json    Clientes de demostración que se cargan al lanzar la demo
 data/raw/                  Datos de origen (MovieLens ml-latest-small)
 data/recomendador.db       Base de datos de ejemplo ya construida
 resultados/                Resultados de las búsquedas de hiperparámetros (los lee el notebook)
@@ -69,7 +70,7 @@ Hay una pantalla sencilla para mostrar el sistema funcionando, sin usar curl ni 
 python scripts/lanzar_demo.py
 ```
 
-Copia la base de ejemplo a `data/demo.db` (así la base que se entrega no se ensucia), levanta la API y abre http://127.0.0.1:8000/demo en el navegador. Cada vez que se corre, arranca de cero. Desde ahí se puede:
+Copia la base de ejemplo a `data/demo.db` (así la base que se entrega no se ensucia), carga cuatro clientes de demostración (`data/demo_clientes.json`: `ana_comedia` sin compras, `lucas_animacion` con 2, `sofia_accion` con 5 y `martin_drama` con 8), levanta la API y abre http://127.0.0.1:8000/demo en el navegador. Por defecto arranca de cero cada vez; con `python scripts/lanzar_demo.py --conservar` se mantiene lo que se haya creado en la demo anterior. Desde ahí se puede:
 
 - registrar un cliente nuevo con un alias y hasta 2 géneros favoritos, o elegir un cliente que ya tiene compras;
 - ver el carrusel con las 10 películas recomendadas y un cartelito que explica cuánto pesa cada parte del modelo (lo más vendido, películas parecidas y lo que compraron otros clientes);
